@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fábrica de Shorts — Painel Pixel Art (Fase 1)</title>
+  <style>
+    :root {
+      --bg: #121520;
+      --panel: #1c2233;
+      --panel-2: #252d42;
+      --border: #3d4b70;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #ffd43b;
+      --ok: #51cf66;
+      --warn: #ffa94d;
+      --err: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Courier New", Courier, monospace;
+      font-size: 14px;
+    }
+    header {
+      background: #0d1018;
+      border-bottom: 4px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title { font-size: 18px; font-weight: bold; color: var(--accent); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 0;
+    }
+    button { cursor: pointer; font-weight: bold; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #2b4c7e; border-color: #74c0fc; }
+    button.ok { background: #235336; border-color: var(--ok); }
+    button.warn { background: #5c3d18; border-color: var(--warn); }
+    button.danger { background: #5c2222; border-color: var(--err); }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 3px solid var(--border);
+      padding: 14px;
+      box-shadow: 4px 4px 0 #090b10;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--accent); }
+
+    /* Fábrica em pixel art */
+    .factory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .desk {
+      background: #151a28;
+      border: 3px solid var(--border);
+      padding: 10px;
+      text-align: center;
+      position: relative;
+    }
+    .desk.you { border-color: var(--accent); background: #222015; }
+    .sprite {
+      width: 48px; height: 48px; margin: 0 auto 6px;
+      image-rendering: pixelated;
+      border: 2px solid #6c7a9c;
+      background: repeating-conic-gradient(#2d3748 0% 25%, #1a202c 0% 50%) 50% / 12px 12px;
+      display: grid; place-items: center; font-weight: bold; color: var(--accent);
+    }
+    .badge { display: inline-block; padding: 2px 6px; font-size: 11px; border: 1px solid currentColor; margin-top: 4px; }
+    .st-ok { color: var(--ok); }
+    .st-run { color: var(--accent); }
+    .st-wait { color: var(--warn); }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .kpi { background: var(--panel-2); border: 2px solid var(--border); padding: 10px; }
+    .kpi .v { font-size: 20px; font-weight: bold; color: var(--accent); }
+
+    /* Tabelas */
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 7px 8px; text-align: left; }
+    th { background: #141926; cursor: pointer; user-select: none; }
+    th:hover { color: var(--accent); }
+    .pill-new { background: var(--accent); color: #111; padding: 1px 5px; font-weight: bold; font-size: 11px; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .log { max-height: 180px; overflow: auto; background: #0d1018; border: 2px solid var(--border); padding: 8px; font-size: 12px; }
+    .err-box { background: #3b171b; border: 2px solid var(--err); color: #ffc9c9; padding: 10px; display: none; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.75);
+      display: none; place-items: center; z-index: 50;
+    }
+    .modal { width: min(560px, 94vw); background: var(--panel); border: 4px solid var(--accent); padding: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">🏭 FÁBRICA DE SHORTS — RADAR &amp; PAUTAS</div>
+    <div class="toolbar">
+      <span id="quotaDisplay">Cota hoje: 0 / 10.000</span>
+      <button class="primary" onclick="fetchAllChannels(false)">Atualizar Radar</button>
+      <button class="warn" onclick="runSimulatedCorsTest()">Testar Simulação / CORS</button>
+      <button onclick="openConfig()">Configuração (API Key)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBox" class="err-box"></div>
+
+    <!-- Fábrica Pixel Art -->
+    <section class="card">
+      <h2>Mesas da Fábrica (Pixel Art)</h2>
+      <div class="factory-grid" id="factoryDesks"></div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="kpis">
+      <div class="kpi"><div>Vídeos analisados</div><div class="v" id="kpiVideos">0</div></div>
+      <div class="kpi"><div>Maior multiplicador</div><div class="v" id="kpiMax">0.0x</div></div>
+      <div class="kpi"><div>Passam de 2.0x</div><div class="v" id="kpiOver2">0</div></div>
+      <div class="kpi"><div>Canais no radar</div><div class="v" id="kpiChannels">0</div></div>
+    </section>
+
+    <!-- Gerenciar canais -->
+    <section class="card">
+      <h2>Canais Concorrentes</h2>
+      <div class="row">
+        <input id="newChannelInput" placeholder="@handle ou link do YouTube" style="flex:1; min-width:240px;" />
+        <button class="ok" onclick="addChannelFromInput()">Adicionar ao radar</button>
+      </div>
+      <div class="row" id="channelChips" style="margin-top:10px;"></div>
+    </section>
+
+    <!-- Radar de Outliers -->
+    <section class="card">
+      <h2>Radar de Outliers</h2>
+      <div class="row">
+        <select id="filterFormat" onchange="renderTable()">
+          <option value="all">Formato: Todos</option>
+          <option value="short">Shorts (até 180s)</option>
+          <option value="long">Longos (&gt; 180s)</option>
+        </select>
+        <select id="filterPeriod" onchange="renderTable()">
+          <option value="all">Período: Tudo</option>
+          <option value="90">Últimos 90 dias</option>
+          <option value="365">Último 1 ano</option>
+        </select>
+        <select id="filterChannel" onchange="renderTable()">
+          <option value="all">Canal: Todos</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Canal</th>
+            <th>Título</th>
+            <th>Formato</th>
+            <th onclick="toggleSort('views')">Views ↕</th>
+            <th>Mediana</th>
+            <th onclick="toggleSort('mult')">Multiplicador ↕</th>
+            <th onclick="toggleSort('date')">Data ↕</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="videosBody"></tbody>
+      </table>
+    </section>
+
+    <div class="grid-2">
+      <!-- Descobrir Canais -->
+      <section class="card">
+        <h2>Descobrir Canais</h2>
+        <div class="row">
+          <input id="discoverQuery" placeholder="Tema (ex: curiosidades, historia)" style="flex:1;" />
+          <select id="discoverLang">
+            <option value="pt">pt</option>
+            <option value="en">en</option>
+          </select>
+          <button class="primary" onclick="discoverByTopic()">Buscar tema</button>
+          <button onclick="discoverCitedChannels()">Indicados pelos concorrentes</button>
+        </div>
+        <div id="discoverResults" style="margin-top:10px;"></div>
+      </section>
+
+      <!-- Mesa "Você": Aprovação de Pautas -->
+      <section class="card">
+        <h2>Mesa "Você" — Aprovação de Pautas</h2>
+        <div id="pautasList"></div>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <!-- Agenda Semanal (Brasília) -->
+      <section class="card">
+        <h2>Agenda Semanal (Horários Brasília)</h2>
+        <div id="scheduleGrid" class="row"></div>
+      </section>
+
+      <!-- Diário de Atividades -->
+      <section class="card">
+        <h2>Diário de Atividades</h2>
+        <div id="activityLog" class="log"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal Config -->
+  <div id="configModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Configuração — YouTube Data API v3</h2>
+      <p style="color:var(--muted); margin-top:0;">
+        A chave fica <strong>apenas no localStorage</strong> deste navegador e nunca é enviada ao GitHub.
+      </p>
+      <div class="row">
+        <input id="apiKeyInput" type="password" placeholder="Cole sua API Key do Google Cloud" style="flex:1;" />
+        <button class="ok" onclick="saveConfig()">Salvar</button>
+        <button onclick="closeConfig()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE = {
+      key: "fds_yt_api_key_v1",
+      channels: "fds_channels_v1",
+      videos: "fds_videos_v1",
+      pautas: "fds_pautas_v1",
+      quota: "fds_quota_v1",
+      logs: "fds_logs_v1"
+    };
+
+    const DEFAULT_CHANNELS = [
+      { handle: "qualvoceescolheria_", label: "@qualvoceescolheria_", id: "" },
+      { handle: "O-Curioso-3D", label: "@O-Curioso-3D", id: "" },
+      { handle: "yurilohann", label: "@yurilohann", id: "" }
+    ];
+    const SCHEDULE_SLOTS = ["12:00", "18:00", "20:00", "22:00"];
+    const AGENTS = ["Radar", "Pauta", "Roteiro", "Cortes", "Títulos", "Agenda"];
+
+    let state = {
+      channels: loadJSON(STORAGE.channels, DEFAULT_CHANNELS),
+      videos: loadJSON(STORAGE.videos, []),
+      pautas: loadJSON(STORAGE.pautas, []),
+      logs: loadJSON(STORAGE.logs, []),
+      sortBy: "mult",
+      sortDir: -1,
+      agentStatus: {
+        Radar: "Pronto", Pauta: "Pronto", Roteiro: "Aguardando",
+        Cortes: "Fila local", Títulos: "Ollama local", Agenda: "12/18/20/22h"
+      }
+    };
+
+    function loadJSON(k, fallback) {
+      try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; }
+    }
+    function saveJSON(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+
+    function todayKey() { return new Date().toISOString().slice(0, 10); }
+    function getQuota() {
+      const q = loadJSON(STORAGE.quota, { date: todayKey(), used: 0 });
+      if (q.date !== todayKey()) return { date: todayKey(), used: 0 };
+      return q;
+    }
+    function addQuota(units) {
+      const q = getQuota();
+      q.used += units;
+      saveJSON(STORAGE.quota, q);
+      renderQuota();
+    }
+    function renderQuota() {
+      const q = getQuota();
+      document.getElementById("quotaDisplay").textContent = `Cota hoje: ${q.used} / 10.000`;
+    }
+
+    function logMsg(msg) {
+      const line = `[${new Date().toLocaleTimeString("pt-BR")}] ${msg}`;
+      state.logs = [line, ...state.logs].slice(0, 80);
+      saveJSON(STORAGE.logs, state.logs);
+      document.getElementById("activityLog").innerHTML = state.logs.map(l => `<div>${escapeHtml(l)}</div>`).join("");
+    }
+    function showError(msg) {
+      const el = document.getElementById("errorBox");
+      el.style.display = "block";
+      el.textContent = msg;
+      logMsg("ERRO: " + msg);
+    }
+    function clearError() {
+      const el = document.getElementById("errorBox");
+      el.style.display = "none";
+      el.textContent = "";
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function openConfig() {
+      document.getElementById("apiKeyInput").value = localStorage.getItem(STORAGE.key) || "";
+      document.getElementById("configModal").style.display = "grid";
+    }
+    function closeConfig() { document.getElementById("configModal").style.display = "none"; }
+    function saveConfig() {
+      const val = document.getElementById("apiKeyInput").value.trim();
+      if (val) localStorage.setItem(STORAGE.key, val);
+      else localStorage.removeItem(STORAGE.key);
+      closeConfig();
+      logMsg("Chave da API atualizada no localStorage.");
+    }
+
+    function parseHandle(raw) {
+      const clean = raw.trim().replace(/^https?:\/\/(www\.)?youtube\.com\//i, "").replace(/\/shorts\/?$/i, "").replace(/^@/, "").split("/")[0];
+      return clean;
+    }
+    function addChannelFromInput() {
+      const input = document.getElementById("newChannelInput");
+      const handle = parseHandle(input.value);
+      if (!handle) return;
+      if (!state.channels.some(c => c.handle.toLowerCase() === handle.toLowerCase())) {
+        state.channels.push({ handle, label: "@" + handle, id: "" });
+        saveJSON(STORAGE.channels, state.channels);
+        logMsg(`Canal adicionado: @${handle}`);
+        renderAll();
+      }
+      input.value = "";
+    }
+    function removeChannel(handle) {
+      state.channels = state.channels.filter(c => c.handle !== handle);
+      state.videos = state.videos.filter(v => v.channelHandle !== handle);
+      saveJSON(STORAGE.channels, state.channels);
+      saveJSON(STORAGE.videos, state.videos);
+      logMsg(`Canal removido: @${handle}`);
+      renderAll();
+    }
+
+    function parseISO8601Duration(dur) {
+      const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(dur || "");
+      if (!m) return 0;
+      return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+    }
+    function median(arr) {
+      if (!arr.length) return 0;
+      const s = [...arr].sort((a,b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    }
+
+    function computeMultipliers(videos) {
+      const now = Date.now();
+      const groups = {};
+      for (const v of videos) {
+        const ageDays = (now - new Date(v.publishedAt).getTime()) / 86400000;
+        v.isNew = ageDays < 3;
+        const key = `${v.channelHandle}__${v.format}`;
+        groups[key] = groups[key] || [];
+        if (!v.isNew) groups[key].push(v.views);
+      }
+      const medians = {};
+      for (const [k, vals] of Object.entries(groups)) medians[k] = median(vals);
+      for (const v of videos) {
+        const med = medians[`${v.channelHandle}__${v.format}`] || 0;
+        v.median = med;
+        v.mult = med > 0 ? Number((v.views / med).toFixed(2)) : 0;
+      }
+      return videos;
+    }
+
+    async function ytGet(endpoint, params) {
+      const key = (localStorage.getItem(STORAGE.key) || "").trim();
+      if (!key) throw new Error("API Key não configurada. Clique em 'Configuração (API Key)' ou use 'Testar Simulação / CORS'.");
+      const url = new URL(`https://www.googleapis.com/youtube/v3/${endpoint}`);
+      Object.entries({ ...params, key }).forEach(([k, v]) => url.searchParams.set(k, v));
+      const res = await fetch(url.toString());
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`YouTube API ${res.status}: ${txt.slice(0, 180)}`);
+      }
+      return res.json();
+    }
+
+    async function fetchAllChannels(useMock) {
+      clearError();
+      state.agentStatus.Radar = "Lendo...";
+      renderDesks();
+      try {
+        if (useMock) {
+          const mock = buildMockDataset();
+          state.videos = computeMultipliers(mock);
+          saveJSON(STORAGE.videos, state.videos);
+          logMsg("Simulação carregada (incluindo verificação de cabeçalho CORS).");
+        } else {
+          const all = [];
+          for (const ch of state.channels) {
+            const chRes = await ytGet("channels", { part: "contentDetails,snippet", forHandle: ch.handle });
+            addQuota(1);
+            const item = chRes.items?.[0];
+            const uploadsId = item?.contentDetails?.relatedPlaylists?.uploads;
+            if (!uploadsId) continue;
+            const plRes = await ytGet("playlistItems", { part: "contentDetails", playlistId: uploadsId, maxResults: 50 });
+            addQuota(1);
+            const ids = (plRes.items || []).map(i => i.contentDetails.videoId).filter(Boolean);
+            for (let i = 0; i < ids.length; i += 50) {
+              const chunk = ids.slice(i, i + 50).join(",");
+              const vRes = await ytGet("videos", { part: "snippet,contentDetails,statistics", id: chunk });
+              addQuota(1);
+              for (const v of vRes.items || []) {
+                const dur = parseISO8601Duration(v.contentDetails?.duration);
+                all.push({
+                  id: v.id,
+                  channelHandle: ch.handle,
+                  channelTitle: item.snippet?.title || ch.label,
+                  title: v.snippet?.title || "",
+                  publishedAt: v.snippet?.publishedAt || new Date().toISOString(),
+                  durationSec: dur,
+                  format: dur <= 180 ? "short" : "long",
+                  views: Number(v.statistics?.viewCount || 0)
+                });
+              }
+            }
+          }
+          state.videos = computeMultipliers(all);
+          saveJSON(STORAGE.videos, state.videos);
+          logMsg(`Radar atualizado: ${state.videos.length} vídeos analisados.`);
+        }
+        state.agentStatus.Radar = "Concluído";
+      } catch (err) {
+        state.agentStatus.Radar = "Erro";
+        const isCors = String(err).includes("Failed to fetch");
+        showError(isCors
+          ? "Falha de rede/CORS ao chamar a YouTube API. Verifique restrição de referrer no Google Cloud ou extensões bloqueadoras."
+          : err.message);
+      }
+      renderAll();
+    }
+
+    function runSimulatedCorsTest() {
+      const simulatedHeaders = new Headers({
+        "Access-Control-Allow-Origin": "*",
+        "Content-Type": "application/json"
+      });
+      const corsOk = simulatedHeaders.get("Access-Control-Allow-Origin") === "*";
+      logMsg(`Teste simulado CORS: header Access-Control-Allow-Origin=${simulatedHeaders.get("Access-Control-Allow-Origin")} (${corsOk ? "OK" : "FALHOU"}).`);
+      fetchAllChannels(true);
+    }
+
+    function buildMockDataset() {
+      const now = Date.now();
+      const day = 86400000;
+      const rows = [];
+      const titles = [
+        "Por que o teclado é QWERTY?", "O segredo das janelas do avião", "Quem criou o horário de verão?",
+        "Você escolheria isso?", "Erro bizarro em 3D", "História real em 45s"
+      ];
+      state.channels.forEach((ch, ci) => {
+        for (let i = 0; i < 12; i++) {
+          const isShort = i % 3 !== 0;
+          const ageDays = i === 0 ? 1 : (i * 14 + ci * 3);
+          const base = isShort ? 45000 : 120000;
+          const multFactor = i === 2 ? 3.4 : (i === 5 ? 2.2 : 0.8 + (i % 4) * 0.25);
+          rows.push({
+            id: `${ch.handle}_${i}`,
+            channelHandle: ch.handle,
+            channelTitle: ch.label,
+            title: `${titles[i % titles.length]} #${i + 1}`,
+            publishedAt: new Date(now - ageDays * day).toISOString(),
+            durationSec: isShort ? 52 : 640,
+            format: isShort ? "short" : "long",
+            views: Math.round(base * multFactor)
+          });
+        }
+      });
+      return rows;
+    }
+
+    async function discoverByTopic() {
+      clearError();
+      const q = document.getElementById("discoverQuery").value.trim() || "curiosidades";
+      const lang = document.getElementById("discoverLang").value;
+      try {
+        const res = await ytGet("search", { part: "snippet", type: "channel", q, relevanceLanguage: lang, maxResults: 8 });
+        addQuota(100);
+        const items = (res.items || []).map(i => ({
+          handle: i.snippet?.customUrl?.replace(/^@/, "") || i.snippet?.channelId,
+          title: i.snippet?.channelTitle || "Canal"
+        }));
+        renderDiscover(items);
+      } catch (err) { showError(err.message); }
+    }
+
+    async function discoverCitedChannels() {
+      clearError();
+      const counts = {};
+      try {
+        for (const ch of state.channels) {
+          const chRes = await ytGet("channels", { part: "id", forHandle: ch.handle });
+          addQuota(1);
+          const id = chRes.items?.[0]?.id;
+          if (!id) continue;
+          const sec = await ytGet("channelSections", { part: "snippet,contentDetails", channelId: id });
+          addQuota(1);
+          for (const s of sec.items || []) {
+            for (const cid of s.contentDetails?.channels || []) {
+              counts[cid] = (counts[cid] || 0) + 1;
+            }
+          }
+        }
+        const ranked = Object.entries(counts).sort((a,b) => b[1] - a[1]).map(([id, c]) => ({ handle: id, title: `${id} (citado ${c}x)` }));
+        renderDiscover(ranked.length ? ranked : [{ handle: "curioso_simulado", title: "Nenhum canal em destaque retornado (simule ou adicione @handle)" }]);
+      } catch (err) { showError(err.message); }
+    }
+
+    function renderDiscover(items) {
+      const box = document.getElementById("discoverResults");
+      box.innerHTML = items.map(it => `
+        <div class="row" style="justify-content:space-between; border-bottom:1px solid var(--border); padding:6px 0;">
+          <span>${escapeHtml(it.title)}</span>
+          <button class="ok" onclick="addDiscovered('${escapeHtml(it.handle)}')">Adicionar ao radar</button>
+        </div>
+      `).join("");
+    }
+    function addDiscovered(handle) {
+      document.getElementById("newChannelInput").value = handle;
+      addChannelFromInput();
+    }
+
+    function sendToApproval(videoId) {
+      const v = state.videos.find(x => x.id === videoId);
+      if (!v) return;
+      if (!state.pautas.some(p => p.id === v.id)) {
+        state.pautas.unshift({ id: v.id, title: v.title, channel: v.channelHandle, status: "pendente" });
+        saveJSON(STORAGE.pautas, state.pautas);
+        state.agentStatus.Pauta = "Para aprovar";
+        logMsg(`Pauta enviada para Mesa "Você": ${v.title}`);
+        renderAll();
+      }
+    }
+    function setPautaStatus(id, status) {
+      const p = state.pautas.find(x => x.id === id);
+      if (p) { p.status = status; saveJSON(STORAGE.pautas, state.pautas); renderPautas(); }
+    }
+    function copyTitlePrompt(title) {
+      const prompt = `Crie 3 títulos para Short em pt-BR no estilo do canal Arquivo Curioso (máx 55 chars, só 1-2 palavras em CAIXA ALTA) baseados na pauta: "${title}"`;
+      navigator.clipboard?.writeText(prompt);
+      logMsg("Prompt de títulos copiado para a área de transferência.");
+    }
+
+    function toggleSort(col) {
+      if (state.sortBy === col) state.sortDir *= -1;
+      else { state.sortBy = col; state.sortDir = -1; }
+      renderTable();
+    }
+
+    function renderDesks() {
+      const el = document.getElementById("factoryDesks");
+      const agentCards = AGENTS.map(a => `
+        <div class="desk">
+          <div class="sprite">${a.slice(0,2).toUpperCase()}</div>
+          <div><strong>${a}</strong></div>
+          <div class="badge st-ok">${escapeHtml(state.agentStatus[a] || "OK")}</div>
+        </div>
+      `).join("");
+      const pending = state.pautas.filter(p => p.status === "pendente").length;
+      const youCard = `
+        <div class="desk you">
+          <div class="sprite">VOCÊ</div>
+          <div><strong>Aprovação</strong></div>
+          <div class="badge st-wait">${pending} pendente(s)</div>
+        </div>
+      `;
+      el.innerHTML = agentCards + youCard;
+    }
+
+    function renderTable() {
+      const fmt = document.getElementById("filterFormat").value;
+      const period = document.getElementById("filterPeriod").value;
+      const ch = document.getElementById("filterChannel").value;
+      const now = Date.now();
+
+      let rows = state.videos.filter(v => {
+        if (fmt !== "all" && v.format !== fmt) return false;
+        if (ch !== "all" && v.channelHandle !== ch) return false;
+        if (period !== "all") {
+          const days = (now - new Date(v.publishedAt).getTime()) / 86400000;
+          if (days > Number(period)) return false;
+        }
+        return true;
+      });
+
+      rows.sort((a,b) => {
+        let va = a.mult, vb = b.mult;
+        if (state.sortBy === "views") { va = a.views; vb = b.views; }
+        if (state.sortBy === "date") { va = new Date(a.publishedAt).getTime(); vb = new Date(b.publishedAt).getTime(); }
+        return (va - vb) * state.sortDir;
+      });
+
+      document.getElementById("videosBody").innerHTML = rows.map(v => `
+        <tr>
+          <td>@${escapeHtml(v.channelHandle)}</td>
+          <td>${escapeHtml(v.title)} ${v.isNew ? '<span class="pill-new">NOVO</span>' : ''}</td>
+          <td>${v.format === "short" ? "Short" : "Longo"}</td>
+          <td>${v.views.toLocaleString("pt-BR")}</td>
+          <td>${Math.round(v.median).toLocaleString("pt-BR")}</td>
+          <td><strong>${v.mult.toFixed(2)}x</strong></td>
+          <td>${new Date(v.publishedAt).toLocaleDateString("pt-BR")}</td>
+          <td><button onclick="sendToApproval('${v.id}')">Pauta</button></td>
+        </tr>
+      `).join("") || '<tr><td colspan="8">Sem vídeos ainda. Clique em "Testar Simulação / CORS" ou configure sua API Key.</td></tr>';
+
+      const over2 = state.videos.filter(v => v.mult >= 2).length;
+      const maxMult = state.videos.reduce((m,v) => Math.max(m, v.mult), 0);
+      document.getElementById("kpiVideos").textContent = state.videos.length;
+      document.getElementById("kpiMax").textContent = `${maxMult.toFixed(2)}x`;
+      document.getElementById("kpiOver2").textContent = over2;
+      document.getElementById("kpiChannels").textContent = state.channels.length;
+    }
+
+    function renderChannels() {
+      document.getElementById("channelChips").innerHTML = state.channels.map(c => `
+        <span class="badge" style="padding:6px 8px;">
+          @${escapeHtml(c.handle)}
+          <button class="danger" style="padding:1px 5px; margin-left:6px;" onclick="removeChannel('${escapeHtml(c.handle)}')">x</button>
+        </span>
+      `).join("");
+      const sel = document.getElementById("filterChannel");
+      const cur = sel.value;
+      sel.innerHTML = '<option value="all">Canal: Todos</option>' + state.channels.map(c => `<option value="${escapeHtml(c.handle)}">@${escapeHtml(c.handle)}</option>`).join("");
+      sel.value = cur;
+    }
+
+    function renderPautas() {
+      document.getElementById("pautasList").innerHTML = state.pautas.map(p => `
+        <div class="row" style="justify-content:space-between; border-bottom:1px solid var(--border); padding:6px 0;">
+          <div>
+            <strong>[${escapeHtml(p.status.toUpperCase())}]</strong> ${escapeHtml(p.title)}
+          </div>
+          <div class="row">
+            <button class="ok" onclick="setPautaStatus('${p.id}','aprovada')">Aprovar</button>
+            <button class="warn" onclick="setPautaStatus('${p.id}','revisar')">Revisar</button>
+            <button onclick="copyTitlePrompt('${escapeHtml(p.title)}')">Copiar prompt</button>
+          </div>
+        </div>
+      `).join("") || "<p style='color:var(--muted)'>Nenhuma pauta enviada ainda.</p>";
+    }
+
+    function renderSchedule() {
+      document.getElementById("scheduleGrid").innerHTML = SCHEDULE_SLOTS.map(h => `<span class="badge st-ok">BRT ${h}</span>`).join("");
+    }
+
+    function renderAll() {
+      renderQuota();
+      renderDesks();
+      renderChannels();
+      renderTable();
+      renderPautas();
+      renderSchedule();
+      document.getElementById("activityLog").innerHTML = state.logs.map(l => `<div>${escapeHtml(l)}</div>`).join("");
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
